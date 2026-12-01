@@ -117,6 +117,100 @@ That gives a total of **9 variants**:
 
 ---
 
+## Flashing firmware locally
+
+If you prefer not to use the web installers above, you can compile and flash any of the YAML files in this repo from the command line using [ESPHome](https://esphome.io).
+
+### 1. Install dependencies
+
+Requires Python 3 on Linux, macOS or Windows.
+
+```bash
+# Recommended: isolated install with pipx
+pipx install esphome
+# or with pip
+pip install esphome
+
+esphome version
+```
+
+The YAML files require a recent ESPHome release (`min_version: 2026.10.0` or newer). Use `pipx upgrade esphome` to update.
+
+The WiFi script in step 4 needs `pyserial`, which is installed together with ESPHome. If you use a different Python environment, run `pip install pyserial`.
+
+**Linux only:** your user needs permission to access the serial port. Add yourself to the `dialout` group, then log out and back in:
+
+```bash
+sudo usermod -aG dialout $USER
+```
+
+### 2. Connect the board
+
+Plug the ESP32-S3 into your computer with a **data-capable** USB cable and find its port:
+
+- Linux: `/dev/ttyACM0` (or `/dev/ttyUSB0`); check with `ls /dev/ttyACM* /dev/ttyUSB*`
+- macOS: `/dev/cu.usbmodem*`
+- Windows: `COMx` (see Device Manager)
+
+If the board is not detected, hold the **BOOT** button while plugging it in to enter download mode.
+
+### 3. Compile and flash
+
+From the repo root (example: the Super Mini analog version):
+
+```bash
+esphome run Sendspin_Zero-Super-Mini_NO_Display-Analog.yaml --device /dev/ttyACM0
+```
+
+Add `--no-logs` to skip the log viewer after flashing. The first build downloads the toolchain and can take several minutes.
+
+**Device name:** ESPHome only accepts lowercase letters, digits, `-` and `_` in `name`. If a YAML file's default `name` substitution contains uppercase letters (e.g. `sendspinzero-AVReceiver`), either lowercase it in the file or override it from the command line:
+
+```bash
+esphome -s name sendspinzero-avreceiver run Sendspin_Zero-Super-Mini_NO_Display-Analog.yaml --device /dev/ttyACM0
+```
+
+To watch logs later:
+
+```bash
+esphome logs Sendspin_Zero-Super-Mini_NO_Display-Analog.yaml --device /dev/ttyACM0
+```
+
+### 4. Set WiFi credentials over USB
+
+These YAML files contain no WiFi credentials; they use [Improv Serial](https://www.improv-wifi.com/serial/) and a fallback access point with captive portal. You can provision WiFi from the terminal with `scripts/improv_wifi.py`:
+
+```bash
+python scripts/improv_wifi.py /dev/ttyACM0
+# if ESPHome was installed with pipx:
+~/.local/share/pipx/venvs/esphome/bin/python scripts/improv_wifi.py /dev/ttyACM0
+```
+
+The script prompts for the SSID and password (the password is not echoed or stored) and sends them to the board over USB. Output:
+
+| Output | Meaning |
+|---|---|
+| `state: provisioning` | Credentials received; the board is trying to join the network |
+| `state: provisioned` + `result:` | Connected successfully (the result contains the device URL) |
+| `error code: N` | Improv error, e.g. `3` = unable to connect |
+| `done/timeout` | No final response within 30 seconds |
+
+Notes:
+
+- Only a USB connection to the board is needed. The WiFi network does not have to be in range while you run the script, but the board can only confirm success once it can reach the network. If it does not connect, power-cycle the board with the network in range, check the logs, and re-run the script if needed.
+- Alternatively, connect to the board's fallback access point (captive portal) from a phone, or use a browser-based Improv tool.
+- Once the board is on your network, future updates can be sent over the air: `esphome run <file>.yaml --device <hostname-or-ip>`.
+
+### Status LED (GPIO48)
+
+The firmware drives GPIO48 as a single WS2812 RGB LED: **red** at boot and whenever nothing is playing, **green** while playing or announcing. It can be disabled with the **Enable LED** switch in Home Assistant.
+
+**Hardware note:** ESP32-S3 Super Mini boards vary by seller. Some pinout guides ([Chiptron](https://chiptron.eu/pinouts/esp32-s3-super-mini-pinout/), [Projedefteri](https://projedefteri.com/en/blog/esp32-s3-supermini-pinout-guide/)) describe a WS2812 RGB LED *and* a plain LED sharing GPIO48 (they cannot be controlled separately), while other clones have only a single plain LED or no LED on that pin. The blue LED on these boards belongs to the battery charger and cannot be controlled from code.
+
+On the board used to test this guide, the LED only ever showed **green**, regardless of state. It therefore appears to be a plain LED (or not a true RGB part), so the red/green status colours are not visible. Check your own board: power-cycle it and watch the LED. Red at boot means a working RGB LED; green only means the LED cannot show the status colours.
+
+---
+
 ## About the Project
 
 This started as a fun experiment: I wanted to see if the **ESP32-S3 Zero** would work with Sendspin. Since it has **2 MB of PSRAM**, I figured it *might* be possible—and it turns out, it is.

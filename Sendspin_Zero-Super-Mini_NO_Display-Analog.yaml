@@ -22,7 +22,7 @@ esphome:
   on_boot:
     priority: -100
     then:
-      - script.execute: try_led_red
+      - script.execute: led_idle
 
 esp32:
   variant: esp32s3
@@ -159,9 +159,9 @@ media_player:
               state == MediaPlayerState::MEDIA_PLAYER_STATE_PLAYING ||
               state == MediaPlayerState::MEDIA_PLAYER_STATE_ANNOUNCING
             ) {
-              id(try_led_green).execute();
+              id(led_playing).execute();
             } else {
-              id(try_led_red).execute();
+              id(led_idle).execute();
             }
         - if:
             condition:
@@ -196,31 +196,18 @@ script:
               .perform();
           }
 
-  - id: try_led_red
+  # Single-colour LED: off when idle, on while playing at the brightness set on the "LED light" entity
+  - id: led_idle
     then:
-      - if:
-          condition:
-            switch.is_on: led_switch
-          then:
-            - light.turn_on:
-                id: led
-                red: 100%
-                green: 0%
-                blue: 0%
-                brightness: 100%
+      - light.turn_off: led
 
-  - id: try_led_green
+  - id: led_playing
     then:
       - if:
           condition:
             switch.is_on: led_switch
           then:
-            - light.turn_on:
-                id: led
-                red: 0%
-                green: 100%
-                blue: 0%
-                brightness: 100%
+            - light.turn_on: led
 
 switch:
   - platform: template
@@ -243,7 +230,7 @@ switch:
     icon: "mdi:led-outline"
     entity_category: config
     optimistic: true
-    restore_mode: RESTORE_DEFAULT_ON
+    restore_mode: RESTORE_DEFAULT_OFF
     turn_off_action:
       - light.turn_off: led
 
@@ -293,17 +280,20 @@ globals:
     restore_value: no
     initial_value: "false"
 
+output:
+  - platform: ledc
+    id: led_pwm
+    pin: GPIO48
+    inverted: true
+
 light:
-  - platform: esp32_rmt_led_strip
+  - platform: monochromatic
     id: led
     name: LED light
+    output: led_pwm
     disabled_by_default: false
     entity_category: config
-    pin: GPIO48
     default_transition_length: 0s
-    chipset: WS2812
-    num_leds: 1
-    channel_colors: grb
     effects:
       - pulse:
           name: "Slow Pulse"

@@ -1,6 +1,6 @@
 ## SendspinZero NO Display Analog Version
 substitutions:
-  name: sendspinzero-AVReceiver
+  name: sendspinzero-avreceiver
   friendly_name: Sendspin Zero AV Receiver
 
 ## SETTINGS ######################################################################################################################################

@@ -203,11 +203,22 @@ Notes:
 
 ### Status LED (GPIO48)
 
-The firmware drives GPIO48 as a single WS2812 RGB LED: **red** at boot and whenever nothing is playing, **green** while playing or announcing. It can be disabled with the **Enable LED** switch in Home Assistant.
+The `Sendspin_Zero-Super-Mini_NO_Display-Analog.yaml` firmware drives GPIO48 with PWM (`ledc` output + `monochromatic` light) for a **single-colour LED**: it is off at boot and while idle, and on while playing or announcing. Control it from Home Assistant:
+
+- **Enable LED** switch: **off by default**. Turn it on to let the LED light up while audio plays.
+- **LED light** entity: sets the brightness (PWM duty cycle) used while playing.
+
+The PWM output is `inverted: true` because the single-colour LED on the tested board appears to be **active-low** (it lights when the pin is driven low). Without the inversion, the LED was permanently on at full power while idle. If your LED is wired active-high, remove `inverted: true` from the `led_pwm` output.
 
 **Hardware note:** ESP32-S3 Super Mini boards vary by seller. Some pinout guides ([Chiptron](https://chiptron.eu/pinouts/esp32-s3-super-mini-pinout/), [Projedefteri](https://projedefteri.com/en/blog/esp32-s3-supermini-pinout-guide/)) describe a WS2812 RGB LED *and* a plain LED sharing GPIO48 (they cannot be controlled separately), while other clones have only a single plain LED or no LED on that pin. The blue LED on these boards belongs to the battery charger and cannot be controlled from code.
 
-On the board used to test this guide, the LED only ever showed **green**, regardless of state. It therefore appears to be a plain LED (or not a true RGB part), so the red/green status colours are not visible. Check your own board: power-cycle it and watch the LED. Red at boot means a working RGB LED; green only means the LED cannot show the status colours.
+On the board used to test this guide, the LED only ever showed **green** when driven as a WS2812 RGB LED, so it appears to be a plain LED. That is why this file uses PWM instead of the WS2812 driver. If your board has a true WS2812 RGB LED, PWM pulses may make it flicker or show random colours; other YAML files in this repo that use `esp32_rmt_led_strip` are unchanged.
+
+If the LED stays at full power regardless of the switch and brightness, it is probably a hardwired power-indicator LED that firmware cannot control.
+
+**Hardware note:** ESP32-S3 Super Mini boards vary by seller. Some pinout guides ([Chiptron](https://chiptron.eu/pinouts/esp32-s3-super-mini-pinout/), [Projedefteri](https://projedefteri.com/en/blog/esp32-s3-supermini-pinout-guide/)) describe a WS2812 RGB LED *and* a plain LED sharing GPIO48 (they cannot be controlled separately), while other clones have only a single plain LED or no LED on that pin. The blue LED on these boards belongs to the battery charger and cannot be controlled from code.
+
+On the board used to test this guide, the LED only ever showed **green** when driven as a WS2812 RGB LED, so it appears to be a plain LED. That is why this file uses PWM instead of the WS2812 driver. If your board has a true WS2812 RGB LED, PWM pulses may make it flicker or show random colours; other YAML files in this repo that use `esp32_rmt_led_strip` are unchanged.
 
 ---
 
